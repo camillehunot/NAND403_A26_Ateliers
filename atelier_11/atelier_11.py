@@ -55,10 +55,6 @@ class RockMaker(QDialog):
         create_button.clicked.connect(self.make_rock)
         main_layout.addWidget(create_button)
 
-
-
-
-
     def add_slider(self, form, name, minimum, maximum, value, divisor=1):
         slider = QSlider(Qt.Horizontal)
         slider.setRange(minimum, maximum)
@@ -74,8 +70,6 @@ class RockMaker(QDialog):
         form.addRow(name, row)
         return slider
 
-
-
     def make_rock(self):
         self.create_rock(
             self.subdivisions_slider.value(),
@@ -84,14 +78,10 @@ class RockMaker(QDialog):
             self.seed_slider.value(),
         )
 
-
-
     def create_rock(self, subdivisions, amplitude, frequency, seed):
 
         cmds.polySphere(n="rock", sx=subdivisions, sy=subdivisions)
         self.apply_modifications()
-
-        
 
     def apply_modifications(self):
         
@@ -139,7 +129,6 @@ class RockMaker(QDialog):
         seed = self.seed_slider.value()
 
         self.applydeform(selected_rock, subdivisions, amplitude, frequency, seed)
-
 
     def applydeform(self, selected_rock, subdivisions, amplitude, frequency, seed):
         
