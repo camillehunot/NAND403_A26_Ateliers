@@ -2,6 +2,7 @@ import math
 
 from maya import cmds
 from maya import OpenMayaUI as omui
+from maya.api import OpenMaya as om 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
@@ -33,16 +34,30 @@ class RockMaker(QDialog):
         form = QFormLayout()
         main_layout.addLayout(form)
 
+    # /////////////// /////////////// Création des sliders /////////////// /////////////// /////////////// 
+
         self.subdivisions_slider = self.add_slider(form, "Subdivisions", 4, 64, 20)
         self.amplitude_slider = self.add_slider(form, "Amplitude", 0, 100, 30, divisor=100)
         self.frequency_slider = self.add_slider(form, "Frequency", 5, 80, 30, divisor=10)
         self.seed_slider = self.add_slider(form, "Seed", 0, 100, 0)
 
-        self.subdivisions_slider.valueChanged.connect(self.apply_subdivisions)
+
+    # /////////////// /////////////// Connexion des sliders /////////////// /////////////// /////////////// 
+
+        self.subdivisions_slider.valueChanged.connect(self.apply_modifications)
+        self.amplitude_slider.valueChanged.connect(self.apply_modifications)
+        self.frequency_slider.valueChanged.connect(self.apply_modifications)
+        self.seed_slider.valueChanged.connect(self.apply_modifications)
+
+    # /////////////// /////////////// Création et conenxion du bouton
 
         create_button = QPushButton("Create rock")
         create_button.clicked.connect(self.make_rock)
         main_layout.addWidget(create_button)
+
+
+
+
 
     def add_slider(self, form, name, minimum, maximum, value, divisor=1):
         slider = QSlider(Qt.Horizontal)
@@ -59,6 +74,8 @@ class RockMaker(QDialog):
         form.addRow(name, row)
         return slider
 
+
+
     def make_rock(self):
         self.create_rock(
             self.subdivisions_slider.value(),
@@ -67,66 +84,94 @@ class RockMaker(QDialog):
             self.seed_slider.value(),
         )
 
+
+
     def create_rock(self, subdivisions, amplitude, frequency, seed):
-        # étape 1 : créer une sphère
-        
-        base_rock = cmds.polySphere(n="rock", sx=subdivisions, sy=subdivisions)
-       
 
-        # étape 2 : faire une for loop sur chacun des vertices
+        cmds.polySphere(n="rock", sx=subdivisions, sy=subdivisions)
+        self.apply_modifications()
 
-        selected_rock = cmds.ls(selection=True)[0] 
-        
-        vertex = cmds.ls(f"{selected_rock}.vtx[*]", flatten=True)
-        
-        for obj in vertex:
-        
-            pos = cmds.xform(vertex, query=True, translation=True, worldSpace=True)
-            x, y, z = pos[0], pos[1], pos[2]
-
-            self.apply_subdivisionsget_bump(x, y, z, frequency, seed)
-
-        # étape 3 : déplacer chaque vertex avec un valeur aléatoire (get_bump)
         
 
-    def apply_subdivisions(self, subdivisions, amplitude, frequency, seed):
-        selection = cmds.ls(selection=True)[0]
-       
+    def apply_modifications(self):
+        
+        selection = cmds.ls(selection=True)
+        if not selection:
+            return
+
+        selected_rock = selection[0]
 
         #trouve le poly de base
-        sphere_base_node = cmds.ls(cmds.listHistory(selection), type="polySphere")[0]
+        history = cmds.listHistory(selected_rock)
+        sphere_nodes = cmds.ls(history, type="polySphere")
+        if not sphere_nodes:
+            return
+        sphere_base_node = sphere_nodes[0]
+
+        tweak_nodes = cmds.ls(history, type="polyTweak")
+        if tweak_nodes:
+            cmds.delete(tweak_nodes)
+
+        subdivisions = self.subdivisions_slider.value()
 
        #update subdivision
         cmds.setAttr(f"{sphere_base_node}.subdivisionsAxis", subdivisions)
         cmds.setAttr(f"{sphere_base_node}.subdivisionsHeight", subdivisions)
 
-        self.applydeform(subdivisions, amplitude, frequency, seed)
 
 
-    def applydeform(self, subdivisions, amplitude, frequency, seed):
-        
-        # étape 2 : faire une for loop sur chacun des vertices
+    # /////////////// partie généré avec de l'Aide de chat gpt pour éviter l'Accumulation des transformations /////////////// /////////////// /////////////// 
+    #  Note pour moi : Demander de l'aide a Claudel pour mieux comprendre cette partie
 
-        selected_rock = cmds.ls(selection=True)[0] 
-        
-        vertex = cmds.ls(f"{selected_rock}.vtx[*]", flatten=True)
-        
-        for obj in vertex:
-        
-            pos = cmds.xform(vertex, query=True, translation=True, worldSpace=True)
-            x, y, z = pos[0], pos[1], pos[2]
+        shapes = cmds.listRelatives(selected_rock, shapes=True)
+        if shapes:
+            num_verts = cmds.polyEvaluate(selected_rock, vertex=True)
+            cmds.setAttr(
+                f"{shapes[0]}.pnts[0:{num_verts - 1}]",
+                *([0.0] * (num_verts * 3)),
+                type="double3",
+            )
 
-            self.apply_subdivisionsget_bump(x, y, z, frequency, seed)
+    # ////////////////////////////// /////////////// /////////////// /////////////// /////////////// /////////////// /////////////// /////////////// 
+
+        amplitude = self.amplitude_slider.value() / 100.0
+        frequency = self.frequency_slider.value() / 10.0
+        seed = self.seed_slider.value()
+
+        self.applydeform(selected_rock, subdivisions, amplitude, frequency, seed)
+
+
+    def applydeform(self, selected_rock, subdivisions, amplitude, frequency, seed):
+        
+        sel_list = om.MSelectionList()
+        sel_list.add(selected_rock)
+        dag_path = sel_list.getDagPath(0)
+        mesh_fn = om.MFnMesh(dag_path)
+
+        points = mesh_fn.getPoints(om.MSpace.kObject)
+
+        
+        for i in range(len(points)):
+        
+            
+            x, y, z = points[i].x, points[i].y, points[i].z
+
+            bump = self.get_bump(x, y, z, frequency, seed)*amplitude
 
         # étape 3 : déplacer chaque vertex avec un valeur aléatoire (get_bump)
 
-    def get_bump(x, y, z, frequency, seed):
+            points[i].x = x + x * bump
+            points[i].y = y + y * bump
+            points[i].z = z + z * bump
+
+        mesh_fn.setPoints(points, om.MSpace.kObject)
+
+    def get_bump(self, x, y, z, frequency, seed):
             return (math.sin(x * frequency + seed)
                     + math.sin(y * frequency + seed * 2)
                     + math.sin(z * frequency + seed * 3)) / 3
 
         
-
 
 def show_tool():
     global tool_window
