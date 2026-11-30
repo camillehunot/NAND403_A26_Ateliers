@@ -1,3 +1,4 @@
+import json
 from maya import cmds
 import maya.OpenMayaUI as omui
 from shiboken6 import wrapInstance
@@ -39,7 +40,7 @@ class Scaler(QWidget):
         self.setWindowFlags(Qt.Window)
         self.setWindowTitle("Scaler")
         self.scale_min, self.scale_max = DEFAULT_RANGE
-        self.presets = list(DEFAULT_PRESETS) # do a copy
+        self.presets = self.read_presets()
         self.build_ui()
         self.connect_selection_changed()
  
@@ -57,6 +58,17 @@ class Scaler(QWidget):
         self.set_silently(self.scale_spinbox, scale_value)
         self.sync_slider()
  
+    def read_presets(self):
+        if cmds.objExists(NODE):
+            presets_string = cmds.getAttr(f"{NODE}.{ATTR}")
+            print(presets_string)
+            try:
+                presets_array = json.loads(presets_string)
+                return presets_array
+            except:
+                print(f"invalid json : {presets_string}")
+        return DEFAULT_PRESETS
+           
  
     def build_ui(self):
         main_layout = QVBoxLayout(self)
@@ -117,6 +129,7 @@ class Scaler(QWidget):
             if index < len(self.presets)-1:
                 preset_string += ","
         preset_string += "]"
+ 
         cmds.setAttr(f"{NODE}.{ATTR}", preset_string, type="string")
  
     def set_silently(self, widget, value):
@@ -161,6 +174,7 @@ class Scaler(QWidget):
         if value in self.presets:
             self.presets.remove(value)
             self.refresh_presets()
+            self.remember_presets()
  
     def apply_scale(self, scale):
         for obj in cmds.ls(selection=True, transforms=True):
