@@ -16,4 +16,5 @@ cela nous mène a root, maintenant on doit entrer dans first_folder :
 donc la ligne ressemble a cela :
 root/second_folder > cd ..\ first_folder
 
-maximum deux points donc si on veut remonter avec path relatif plus loins on fait ..\..\..\ ici on remonterait de 3
+maximum deux points donc si on veut remonter avec path relatif plus loins on fait ..\..\..\ ici on remonterait de 3 / faux dans certains cas
+
