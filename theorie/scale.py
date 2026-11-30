@@ -200,12 +200,18 @@ show_tool()
 
 # memoire live
 # voir script job
-#
-#
-#
+# scriptJob(on selection change)
+#       setAttr
+#       getAttr
+
+
 #  memoire de session
+#   getAttr
+#   setAttr
+#   NODE:network (network est invisible, string "json")
 #
-#
+
+
 #
 #
 # /////////////// Les tuples ///////////////
